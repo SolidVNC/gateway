@@ -50,17 +50,25 @@ func StunWord(address Address) string {
 	return fmt.Sprintf("STUN,%s,%d", address.Host, address.Port)
 }
 
+// The kinds of TURN servers, for TurnWord.
+const (
+	TurnUDP = "TURN"
+	TurnTCP = "TURNTCP"
+	TurnTLS = "TURNTLS"
+)
+
 // TurnWord gives the word for a TURN server, with a password that has a time
 // limit. coturn has the option use-auth-secret for it.
+//   - kind: how the computers reach the server.
 //   - address: the server.
 //   - secret: the secret that the TURN server also has.
 //   - now: the time.
-func TurnWord(address Address, secret string, now time.Time) string {
+func TurnWord(kind string, address Address, secret string, now time.Time) string {
 	user := strconv.FormatInt(now.Add(passwordLife).Unix(), 10) + ":solidvnc"
 	// The TURN servers need SHA-1 for this.
 	code := hmac.New(sha1.New, []byte(secret))
 	code.Write([]byte(user))
 	password := base64.StdEncoding.EncodeToString(code.Sum(nil))
 	encode := base64.RawURLEncoding.EncodeToString
-	return fmt.Sprintf("TURN,%s,%d,%s,%s", address.Host, address.Port, encode([]byte(user)), encode([]byte(password)))
+	return fmt.Sprintf("%s,%s,%d,%s,%s", kind, address.Host, address.Port, encode([]byte(user)), encode([]byte(password)))
 }
