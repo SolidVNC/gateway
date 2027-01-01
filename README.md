@@ -5,7 +5,8 @@ type a short code, and [SolidVNC](https://solidvnc.github.io) makes the
 connection.
 
 **You do not change a router.** The two computers find each other through the
-gateway, and then connect directly.
+gateway, and then connect directly. If a network does not permit this, a second
+server of yours can carry the encrypted data.
 
 **Your screen stays private.** The gateway only introduces the computers. It
 cannot see the screen or your passwords.
@@ -19,8 +20,11 @@ single visit, a person can read a 9-digit code aloud by telephone.
 ## Status
 
 This is early work, and there is no finished release. You can try the
-[latest build](https://github.com/SolidVNC/gateway/releases/tag/latest). The
-SolidVNC programs cannot use the gateway yet.
+[latest build](https://github.com/SolidVNC/gateway/releases/tag/latest).
+
+The [client](https://github.com/SolidVNC/client) and the
+[server](https://github.com/SolidVNC/server) can use the gateway. The
+[telephone app](https://github.com/SolidVNC/app) cannot use it yet.
 
 ## More information
 
