@@ -68,7 +68,8 @@ You can use [coturn](https://github.com/coturn/coturn) on the same computer:
 3. Do not let strangers use the TURN server to reach your own network. Add a
    `denied-peer-ip` line for each private network that the computer can reach,
    for example `denied-peer-ip=10.0.0.0-10.255.255.255`.
-4. Permit UDP port 3478 and UDP ports 49152 to 65535 in the firewall.
+4. Permit port 3478 with UDP and TCP, and the UDP ports 49152 to 65535 in the
+   firewall.
 5. Write the secret in a file that only root can read, for example
    `/etc/solidvnc-turn-secret`.
 6. Give the secret to the gateway. Enter `sudo systemctl edit solidvnc-gateway`,
@@ -82,10 +83,15 @@ You can use [coturn](https://github.com/coturn/coturn) on the same computer:
 7. Write this line in `/etc/solidvnc-gateway.conf`:
 
    ```
-   OPTIONS=-turn :3478 -turn-secret-file /run/credentials/solidvnc-gateway.service/turn-secret
+   OPTIONS=-turn :3478 -turn-tcp :3478 -turn-secret-file /run/credentials/solidvnc-gateway.service/turn-secret
    ```
 
 8. Restart the two programs.
+
+Some networks permit only encrypted connections to port 443. For them, add
+`tls-listening-port=443`, `cert=FILE` and `pkey=FILE` to the settings of
+coturn, and `-turn-tls :443` to the options of the gateway. coturn must then
+have the permission to use a port below 1024.
 
 ## Options
 
@@ -98,6 +104,8 @@ You can use [coturn](https://github.com/coturn/coturn) on the same computer:
 | `-own-stun=false` | Do not tell the computers their public address | On |
 | `-stun HOST:PORT` | One more STUN server. You can use the option again. | None |
 | `-turn HOST:PORT` | A TURN server. You can use the option again. Without a host, it is the gateway. | None |
+| `-turn-tcp HOST:PORT` | The same, and the computers use TCP. This is for networks that block UDP. | None |
+| `-turn-tls HOST:PORT` | The same with TLS | None |
 | `-turn-secret-file FILE` | The first line is the secret of the TURN servers | None |
 | `-max-connections NUMBER` | The connections at the same time | 10000 |
 | `-max-each NUMBER` | The connections of one address at the same time | 100 |

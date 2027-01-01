@@ -70,7 +70,7 @@ func TestAddresses(t *testing.T) {
 		}
 	}
 	const want = "TURN,-,3478,MTcwMDA4NjQwMDpzb2xpZHZuYw,NXZYdXJBWWFuQ0FrQnFKdjkrQWZyaDhaN2NRPQ"
-	if got := TurnWord(Address{"-", 3478}, "secret", time.Unix(1_700_000_000, 0)); got != want {
+	if got := TurnWord(TurnUDP, Address{"-", 3478}, "secret", time.Unix(1_700_000_000, 0)); got != want {
 		t.Errorf("the word is %s", got)
 	}
 }

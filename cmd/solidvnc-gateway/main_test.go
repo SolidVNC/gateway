@@ -14,7 +14,7 @@ import (
 // TestOptions examines the options that depend on each other.
 func TestOptions(t *testing.T) {
 	o, err := parseOptions([]string{"-data", "d", "-turn", "a", "-turn", "b:1", "-turn-secret-file", "s"})
-	if err != nil || o.key != filepath.Join("d", "key.pem") || len(o.turn) != 2 {
+	if err != nil || o.key != filepath.Join("d", "key.pem") || len(o.turn[0]) != 2 {
 		t.Errorf("parseOptions() = %+v, %v", o, err)
 	}
 	for _, line := range []string{"more", "-key k", "-certificate c", "-turn a", "-turn-secret-file s"} {
@@ -34,12 +34,14 @@ func TestRun(t *testing.T) {
 	if got, err := readSecret(secret); err != nil || got != "secret" {
 		t.Errorf("readSecret() = %q, %v", got, err)
 	}
-	o, err := parseOptions([]string{"-listen", "127.0.0.1:0", "-data", directory, "-turn", ":3478", "-turn-secret-file", secret})
+	o, err := parseOptions([]string{"-listen", "127.0.0.1:0", "-data", directory, "-turn", ":3478",
+		"-turn-tls", "a", "-turn-secret-file", secret})
 	if err != nil {
 		t.Fatal(err)
 	}
 	words, err := serverList(o, 5990)
-	if err != nil || len(words()) != 2 || words()[0] != "STUN,-,5990" || !strings.HasPrefix(words()[1], "TURN,-,3478,") {
+	if err != nil || len(words()) != 3 || words()[0] != "STUN,-,5990" || !strings.HasPrefix(words()[1], "TURN,-,3478,") ||
+		!strings.HasPrefix(words()[2], "TURNTLS,a,5349,") {
 		t.Errorf("the servers are %v, %v", words(), err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)

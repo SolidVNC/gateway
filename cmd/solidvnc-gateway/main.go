@@ -26,15 +26,27 @@ import (
 const (
 	gatewayPort = 5990
 	stunPort    = 3478
+	turnTLSPort = 5349
 )
 
 // options has the values of the command line.
 type options struct {
 	listen, data, certificate, key string
 	accessKeyFile, turnSecretFile  string
-	stun, turn                     list
+	stun                           list
+	turn                           [3]list // For each item of turnKinds.
 	ownStun, verbose               bool
 	limits                         gateway.Config
+}
+
+// turnKinds has the options for the TURN servers.
+var turnKinds = [3]struct {
+	option, kind, usage string
+	port                uint16
+}{
+	{"turn", gateway.TurnUDP, "a TURN server, `host:port`. An empty host is this computer", stunPort},
+	{"turn-tcp", gateway.TurnTCP, "a TURN server for networks that block UDP, `host:port`", stunPort},
+	{"turn-tls", gateway.TurnTLS, "the same with TLS, `host:port`", turnTLSPort},
 }
 
 // list is an option that can occur more than one time.
@@ -62,7 +74,9 @@ func parseOptions(arguments []string) (options, error) {
 	flags.StringVar(&o.accessKeyFile, "access-key-file", "", "a `file` with the key that each computer must have")
 	flags.BoolVar(&o.ownStun, "own-stun", true, "tell the computers their public address, on the same port with UDP")
 	flags.Var(&o.stun, "stun", "one more STUN server, `host:port`")
-	flags.Var(&o.turn, "turn", "a TURN server, `host:port`. An empty host is this computer")
+	for i, kind := range turnKinds {
+		flags.Var(&o.turn[i], kind.option, kind.usage)
+	}
 	flags.StringVar(&o.turnSecretFile, "turn-secret-file", "", "the `file` with the secret of the TURN servers")
 	flags.IntVar(&o.limits.MaxConnections, "max-connections", o.limits.MaxConnections, "the connections at the same time")
 	flags.IntVar(&o.limits.MaxEach, "max-each", o.limits.MaxEach, "the connections of one address at the same time")
@@ -71,13 +85,14 @@ func parseOptions(arguments []string) (options, error) {
 	if err := flags.Parse(arguments); err != nil {
 		return o, err
 	}
+	turn := len(o.turn[0]) + len(o.turn[1]) + len(o.turn[2])
 	switch {
 	case flags.NArg() > 0:
 		return o, fmt.Errorf("unknown argument %q", flags.Arg(0))
 	case (o.certificate == "") != (o.key == ""):
 		return o, errors.New("use -certificate and -key together")
-	case (len(o.turn) == 0) != (o.turnSecretFile == ""):
-		return o, errors.New("use -turn and -turn-secret-file together")
+	case (turn == 0) != (o.turnSecretFile == ""):
+		return o, errors.New("use the TURN servers and -turn-secret-file together")
 	case o.certificate == "":
 		o.certificate = filepath.Join(o.data, "certificate.pem")
 		o.key = filepath.Join(o.data, "key.pem")
@@ -119,19 +134,23 @@ func serverList(o options, port int) (func() []string, error) {
 		}
 		words = append(words, gateway.StunWord(address))
 	}
-	var turn []gateway.Address
-	for _, text := range o.turn {
-		address, err := gateway.ParseAddress(text, stunPort)
-		if err != nil {
-			return nil, err
+	var turn [3][]gateway.Address
+	for i, kind := range turnKinds {
+		for _, text := range o.turn[i] {
+			address, err := gateway.ParseAddress(text, kind.port)
+			if err != nil {
+				return nil, err
+			}
+			turn[i] = append(turn[i], address)
 		}
-		turn = append(turn, address)
 	}
 	secret, err := readSecret(o.turnSecretFile)
 	return func() []string {
 		result := append([]string(nil), words...)
-		for _, address := range turn {
-			result = append(result, gateway.TurnWord(address, secret, time.Now()))
+		for i, addresses := range turn {
+			for _, address := range addresses {
+				result = append(result, gateway.TurnWord(turnKinds[i].kind, address, secret, time.Now()))
+			}
 		}
 		return result
 	}, err
