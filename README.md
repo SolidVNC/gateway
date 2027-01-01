@@ -18,8 +18,9 @@ single visit, a person can read a 9-digit code aloud by telephone.
 
 ## Status
 
-This is early work, and there is no release. The SolidVNC programs cannot use
-the gateway yet.
+This is early work, and there is no finished release. You can try the
+[latest build](https://github.com/SolidVNC/gateway/releases/tag/latest). The
+SolidVNC programs cannot use the gateway yet.
 
 ## More information
 
