@@ -3,9 +3,20 @@
 You need a computer that all your computers can reach, for example a small
 server on the internet. It must have a public address.
 
-## 1. Build the program
+## 1. Get the program
 
-You need Go 1.26 or a later version.
+Get the file for your system from the
+[latest build](https://github.com/SolidVNC/gateway/releases/tag/latest). CI
+makes it after each change. For a Linux server with an Intel or AMD processor:
+
+```sh
+curl -fLO https://github.com/SolidVNC/gateway/releases/download/latest/solidvnc-gateway-linux-amd64.tar.gz
+tar -xzf solidvnc-gateway-linux-amd64.tar.gz
+cd solidvnc-gateway-linux-amd64
+sudo install solidvnc-gateway /usr/local/bin/
+```
+
+You can also build the program. You need Go 1.26 or a later version.
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/solidvnc-gateway
@@ -23,10 +34,11 @@ Permit these ports in the firewall:
 
 ## 3. Start it
 
-On Linux with systemd:
+On Linux with systemd, install the service. The file is in the archive, and in
+the directory `deploy` of the source:
 
 ```sh
-sudo cp deploy/solidvnc-gateway.service /etc/systemd/system/
+sudo cp solidvnc-gateway.service /etc/systemd/system/
 sudo systemctl enable --now solidvnc-gateway
 journalctl -u solidvnc-gateway
 ```

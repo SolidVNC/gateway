@@ -38,11 +38,19 @@ jobs:
         run: go test -race ${{ github.event_name != 'pull_request' && '-count=1' || '' }} ./...
       - name: Test random messages
         run: go test -run - -fuzz FuzzReader -fuzztime 20s ./internal/wire
-      - name: Build for the other systems
+      - name: Build for all systems
         run: |
-          for system in windows/amd64 darwin/arm64 freebsd/amd64 linux/arm64; do
-            GOOS=${system%/*} GOARCH=${system#*/} go build -o /dev/null ./cmd/solidvnc-gateway
-          done
+          deploy/package.sh packages
+          tar -xzOf packages/solidvnc-gateway-linux-amd64.tar.gz \
+            solidvnc-gateway-linux-amd64/solidvnc-gateway >gateway
+          chmod +x gateway
+          ./gateway -help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-all
+          path: packages
+          if-no-files-found: error
+          retention-days: 7
 
   # Two computers behind the routers of Linux, with coturn and the programs of the core.
   interop:
@@ -95,3 +103,16 @@ jobs:
           journalctl -u solidvnc-gateway --no-pager
           systemctl is-active solidvnc-gateway
           sudo journalctl -u solidvnc-gateway | grep -q 'the gateway is ready'
+
+  # Replace the files of the release "latest" after a merge. Refer to
+  # https://github.com/SolidVNC/.github/blob/main/docs/latest-builds.md.
+  latest:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, interop]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: SolidVNC/.github/publish-latest@main
