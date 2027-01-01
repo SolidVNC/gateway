@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#
+# A pull request tests only the packages that changed, because Go keeps the
+# results of the others in its cache. A merge to main tests everything.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore: ["**.md", LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ github.sha }}
+          restore-keys: go-test-
+      - name: Examine the code
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go vet ./...
+      - name: Test
+        run: go test -race ${{ github.event_name != 'pull_request' && '-count=1' || '' }} ./...
+      - name: Test random messages
+        run: go test -run - -fuzz FuzzReader -fuzztime 20s ./internal/wire
+      - name: Build for the other systems
+        run: |
+          for system in windows/amd64 darwin/arm64 freebsd/amd64 linux/arm64; do
+            GOOS=${system%/*} GOARCH=${system#*/} go build -o /dev/null ./cmd/solidvnc-gateway
+          done
+
+  # Two computers behind the routers of Linux, with coturn and the programs of the core.
+  interop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SolidVNC/core
+          path: core
+      - name: Find the version of the core
+        id: core
+        run: echo "version=$(git -C core rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: probe
+        with:
+          path: core/build/tools/p2pprobe
+          key: p2pprobe-${{ steps.core.outputs.version }}
+      - name: Build the test program of the core
+        if: steps.probe.outputs.cache-hit != 'true'
+        run: |
+          cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_TESTS=OFF
+          cmake --build core/build --target p2pprobe --parallel
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.sha }}
+          restore-keys: go-build-
+      - name: Test
+        run: |
+          CGO_ENABLED=0 go build ./cmd/solidvnc-gateway
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends coturn iproute2 iptables
+          sudo systemctl stop coturn || true
+          sudo core/tests/interop/p2p.sh core/build/tools/p2pprobe ./solidvnc-gateway
+      - name: Start the service of systemd
+        run: |
+          sudo install solidvnc-gateway /usr/local/bin/
+          sudo cp deploy/solidvnc-gateway.service /etc/systemd/system/
+          sudo sh -c 'echo secret >/etc/solidvnc-turn-secret; mkdir -p /etc/systemd/system/solidvnc-gateway.service.d'
+          printf '[Service]\nLoadCredential=turn-secret:/etc/solidvnc-turn-secret\n' |
+            sudo tee /etc/systemd/system/solidvnc-gateway.service.d/override.conf
+          echo 'OPTIONS=-turn :3478 -turn-secret-file /run/credentials/solidvnc-gateway.service/turn-secret' |
+            sudo tee /etc/solidvnc-gateway.conf
+          sudo systemctl daemon-reload
+          sudo systemctl start solidvnc-gateway
+          sleep 2
+          journalctl -u solidvnc-gateway --no-pager
+          systemctl is-active solidvnc-gateway
+          sudo journalctl -u solidvnc-gateway | grep -q 'the gateway is ready'

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+[Unit]
+Description=SolidVNC gateway
+Documentation=https://github.com/SolidVNC/gateway
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/solidvnc-gateway -data ${STATE_DIRECTORY} $OPTIONS
+# A file with more options, for example: OPTIONS=-turn :3478 -turn-secret-file /run/credentials/solidvnc-gateway.service/turn-secret
+EnvironmentFile=-/etc/solidvnc-gateway.conf
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+# The program needs only the network and its own directory.
+DynamicUser=yes
+StateDirectory=solidvnc-gateway
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target
